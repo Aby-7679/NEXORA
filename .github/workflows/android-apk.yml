@@ -29,11 +29,59 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android .
 
+      - name: Enable Android core library desugaring
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          paths = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ]
+          p = next((x for x in paths if x.exists()), None)
+          if p is None:
+              raise SystemExit("Android app Gradle file not found")
+
+          s = p.read_text()
+
+          if p.suffix == ".kts":
+              enabled = "isCoreLibraryDesugaringEnabled = true"
+              dependency = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+          else:
+              enabled = "coreLibraryDesugaringEnabled true"
+              dependency = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+
+          if enabled not in s:
+              s, n = re.subn(
+                  r"(compileOptions\s*\{\s*)",
+                  lambda m: m.group(1) + "        " + enabled + "\n",
+                  s, count=1
+              )
+              if n != 1:
+                  raise SystemExit("Could not find compileOptions block")
+
+          if dependency not in s:
+              s, n = re.subn(
+                  r"(dependencies\s*\{\s*)",
+                  lambda m: m.group(1) + "    " + dependency + "\n",
+                  s, count=1
+              )
+              if n != 1:
+                  raise SystemExit("Could not find dependencies block")
+
+          p.write_text(s)
+          print("Core library desugaring enabled in", p)
+          PY
+
       - name: Configure manifest
         run: cp android_template/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Analyze project
+        run: flutter analyze
 
       - name: Build APK
         run: flutter build apk --release
