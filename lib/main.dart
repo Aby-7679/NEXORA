@@ -87,21 +87,48 @@ class ReminderService {
   final plugin=FlutterLocalNotificationsPlugin();
   Future<void> init() async {
     tzdata.initializeTimeZones();
-    try {final zone=await FlutterTimezone.getLocalTimezone();tz.setLocalLocation(tz.getLocation(zone.identifier));}
-    catch(_){tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));}
+    try {
+  final zone = await FlutterTimezone.getLocalTimezone();
+  tz.setLocalLocation(tz.getLocation(zone));
+} catch (_) {
+  tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));
+}
     await plugin.initialize(const InitializationSettings(android:AndroidInitializationSettings('@mipmap/ic_launcher')));
     final a=plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     await a?.requestNotificationsPermission();
     await a?.createNotificationChannel(const AndroidNotificationChannel('nexora','NEXORA reminders',
       description:'Study, class and assignment reminders',importance:Importance.high));
   }
-  Future<void> schedule(String id,String title,String body,DateTime at) async {
-    if(!at.isAfter(DateTime.now()))return;
-    await plugin.zonedSchedule(id.hashCode&0x7fffffff,title,body,tz.TZDateTime.from(at,tz.local),
-      const NotificationDetails(android:AndroidNotificationDetails('nexora','NEXORA reminders',
-        channelDescription:'Student reminders',importance:Importance.high,priority:Priority.high)),
-      androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,payload:id);
-  }
+  
+Future<void> schedule(
+  String id,
+  String title,
+  String body,
+  DateTime at,
+) async {
+  if (!at.isAfter(DateTime.now())) return;
+
+  await plugin.zonedSchedule(
+    id.hashCode & 0x7fffffff,
+    title,
+    body,
+    tz.TZDateTime.from(at, tz.local),
+    const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'nexora',
+        'NEXORA reminders',
+        channelDescription: 'Student reminders',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+    ),
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    uiLocalNotificationDateInterpretation:
+        UILocalNotificationDateInterpretation.absoluteTime,
+    payload: id,
+  );
+}
+
   Future<void> cancel(String id)=>plugin.cancel(id.hashCode&0x7fffffff);
   Future<void> cancelAll()=>plugin.cancelAll();
 }
