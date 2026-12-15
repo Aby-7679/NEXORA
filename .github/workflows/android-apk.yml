@@ -29,61 +29,58 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android .
 
-      - name: Enable Android core library desugaring
+      - name: Enable core library desugaring
+        shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
-          paths = [
-              Path("android/app/build.gradle.kts"),
-              Path("android/app/build.gradle")
-          ]
-          p = next((x for x in paths if x.exists()), None)
-          if p is None:
-              raise SystemExit("Android app Gradle file not found")
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
 
-          s = p.read_text()
+          if kts.exists():
+              p = kts
+              config = """
+          android {
+              compileOptions {
+                  isCoreLibraryDesugaringEnabled = true
+              }
+          }
 
-          if p.suffix == ".kts":
-              enabled = "isCoreLibraryDesugaringEnabled = true"
-              dependency = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+          }
+          """
+          elif groovy.exists():
+              p = groovy
+              config = """
+          android {
+              compileOptions {
+                  coreLibraryDesugaringEnabled true
+              }
+          }
+
+          dependencies {
+              coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+          }
+          """
           else:
-              enabled = "coreLibraryDesugaringEnabled true"
-              dependency = "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+              raise SystemExit("Android Gradle file not found")
 
-          if enabled not in s:
-              s, n = re.subn(
-                  r"(compileOptions\s*\{\s*)",
-                  lambda m: m.group(1) + "        " + enabled + "\n",
-                  s, count=1
-              )
-              if n != 1:
-                  raise SystemExit("Could not find compileOptions block")
-
-          if dependency not in s:
-              s, n = re.subn(
-                  r"(dependencies\s*\{\s*)",
-                  lambda m: m.group(1) + "    " + dependency + "\n",
-                  s, count=1
-              )
-              if n != 1:
-                  raise SystemExit("Could not find dependencies block")
-
-          p.write_text(s)
-          print("Core library desugaring enabled in", p)
+          p.write_text(p.read_text() + "\n" + config)
+          print("Desugaring configuration added to", p)
           PY
 
-      - name: Configure manifest
+      - name: Configure Android manifest
         run: cp android_template/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze project
+      - name: Analyze Flutter project
         run: flutter analyze
 
-      - name: Build APK
+      - name: Build release APK
         run: flutter build apk --release
 
       - name: Upload APK
