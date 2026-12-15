@@ -29,9 +29,12 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android .
         
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Android SDK 36
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set Android compile SDK to 36
         shell: bash
