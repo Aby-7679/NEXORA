@@ -4,46 +4,48 @@ name: Build NEXORA Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build NEXORA APK
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Download repository
       - name: Checkout project
         uses: actions/checkout@v4
 
+      # 2. Install Java
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Configure Android SDK automatically
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      # 4. Install Flutter
       - name: Install Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
+      # 5. Generate Android project
       - name: Generate Android project
         run: flutter create --platforms=android .
-        
-      - name: Configure Android SDK
-        run: |
-          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
-          echo "/usr/local/lib/android/sdk/cmdline-tools/16.0/bin" >> $GITHUB_PATH
-          echo "/usr/local/lib/android/sdk/platform-tools" >> $GITHUB_PATH
 
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses || true
-
-      - name: Install Android SDK 36
-        run: |
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Set Android compile SDK to 36
+      # 6. Set Android compile SDK to 36
+      - name: Configure Android compile SDK
         shell: bash
         run: |
           python3 - <<'PY'
@@ -56,6 +58,7 @@ jobs:
           ]
 
           p = next((f for f in files if f.exists()), None)
+
           if p is None:
               raise SystemExit("Android Gradle file not found")
 
@@ -78,10 +81,10 @@ jobs:
               raise SystemExit("Could not update compileSdk")
 
           p.write_text(s)
-          print("Android compileSdk successfully set to 36")
+          print("Android compileSdk set to 36")
           PY
 
-
+      # 7. Enable core library desugaring
       - name: Enable core library desugaring
         shell: bash
         run: |
@@ -121,21 +124,27 @@ jobs:
               raise SystemExit("Android Gradle file not found")
 
           p.write_text(p.read_text() + "\n" + config)
-          print("Desugaring configuration added to", p)
+          print("Core library desugaring enabled")
           PY
 
+      # 8. Configure Android manifest
       - name: Configure Android manifest
-        run: cp android_template/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+        run: |
+          cp android_template/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
+      # 9. Install Flutter dependencies
       - name: Install dependencies
         run: flutter pub get
 
+      # 10. Analyze project
       - name: Analyze Flutter project
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      # 11. Build release APK
       - name: Build release APK
         run: flutter build apk --release
 
+      # 12. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
