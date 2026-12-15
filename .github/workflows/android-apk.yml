@@ -28,6 +28,49 @@ jobs:
 
       - name: Generate Android project
         run: flutter create --platforms=android .
+        
+      - name: Install Android SDK 36
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set Android compile SDK to 36
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          files = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ]
+
+          p = next((f for f in files if f.exists()), None)
+          if p is None:
+              raise SystemExit("Android Gradle file not found")
+
+          s = p.read_text()
+
+          patterns = [
+              (r'compileSdk\s*=\s*flutter\.compileSdkVersion',
+               'compileSdk = 36'),
+              (r'compileSdkVersion\s+flutter\.compileSdkVersion',
+               'compileSdkVersion 36'),
+              (r'compileSdk\s+flutter\.compileSdkVersion',
+               'compileSdk 36')
+          ]
+
+          for pattern, replacement in patterns:
+              s, count = re.subn(pattern, replacement, s, count=1)
+              if count:
+                  break
+          else:
+              raise SystemExit("Could not update compileSdk")
+
+          p.write_text(s)
+          print("Android compileSdk successfully set to 36")
+          PY
+
 
       - name: Enable core library desugaring
         shell: bash
