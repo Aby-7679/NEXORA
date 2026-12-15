@@ -135,6 +135,44 @@ jobs:
       # 9. Install Flutter dependencies
       - name: Install dependencies
         run: flutter pub get
+        
+      - name: Fix Flutter plugin Android SDK versions
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          cache = Path.home() / ".pub-cache/hosted/pub.dev"
+
+          packages = [
+              "file_picker-*",
+              "flutter_plugin_android_lifecycle-*"
+          ]
+
+          patterns = [
+              r'(?m)^(\s*compileSdkVersion\s+)(?:flutter\.compileSdkVersion|\d+)',
+              r'(?m)^(\s*compileSdk\s*=\s*)(?:flutter\.compileSdkVersion|\d+)',
+              r'(?m)^(\s*compileSdk\s+)(?:flutter\.compileSdkVersion|\d+)'
+          ]
+
+          for package in packages:
+              for folder in cache.glob(package):
+                  for filename in ["build.gradle", "build.gradle.kts"]:
+                      for gradle in folder.rglob(filename):
+                          source = gradle.read_text()
+                          updated = source
+
+                          for pattern in patterns:
+                              updated = re.sub(pattern, r'\g<1>36', updated)
+
+                          if updated != source:
+                              gradle.write_text(updated)
+                              print("Updated:", gradle)
+
+          print("Plugin SDK configuration checked.")
+          PY
+
 
       # 10. Analyze project
       - name: Analyze Flutter project
